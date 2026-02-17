@@ -1,33 +1,227 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Home</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      text-align: center;
-      margin-top: 100px;
-      background-color: #111;
-      color: white;
-    }
-    button {
-      font-size: 20px;
-      padding: 15px 40px;
-      margin: 20px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background: #DC4826;
-      color: white;
-      transition: 0.3s;
-    }
-    button:hover { background: #b33a1d; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartel’s Time Wheel Picker</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+body {
+    background: linear-gradient(135deg, #5D0B0B, #786514);
+    color: #fff;
+    font-family: "SF Pro Display", "Poppins", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    text-align: center;
+    transition: background 1s ease;
+}
+h1 {
+    font-size: 26px;
+    margin-bottom: 40px;
+    letter-spacing: 1px;
+}
+.picker-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 20px;
+}
+label {
+    font-size: 14px;
+    color: #aaa;
+    margin-bottom: 8px;
+}
+.picker-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background: #111;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 22px;
+    padding: 15px 10px;
+    width: 90px;
+    height: 200px;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    text-align: center;
+}
+select option {
+    scroll-snap-align: center;
+    padding: 15px 0;
+    font-size: 22px;
+    text-align: center;
+}
+.output {
+    display: flex;
+    justify-content: center;
+    gap: 100px;
+    margin-top: 40px;
+}
+.box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.box i {
+    font-size: 32px;
+}
+.value {
+    margin-top: 20px;
+    font-size: 22px;
+}
+</style>
 </head>
 <body>
-  <h1>Control Panel</h1>
-  <button onclick="location.href='master.html'">Master</button>
-  <button onclick="location.href='slave.html'">Slave</button>
+
+<h1>Cartel’s Time Calculator</h1>
+
+<div class="picker-group">
+    <label>Effective Hours</label>
+    <div class="picker-row">
+        <select id="effHour"></select>
+        <select id="effMin"></select>
+    </div>
+</div>
+
+<div class="picker-group">
+    <label>Last Punch In</label>
+    <div class="picker-row">
+        <select id="punchHour"></select>
+        <select id="punchMin"></select>
+        <select id="ampm">
+            <option>AM</option>
+            <option>PM</option>
+        </select>
+    </div>
+</div>
+
+<div class="output">
+    <div class="box">
+        <i class="fa-solid fa-hourglass-half"></i>
+        <div class="value" id="remaining">--:--</div>
+    </div>
+    <div class="box">
+        <i class="fa-solid fa-right-from-bracket"></i>
+        <div class="value" id="punchOut">--:--</div>
+    </div>
+</div>
+
+<script>
+const totalWorkMin = 510; // 8 hours 30 minutes
+
+// Gradient colors
+const colorHigh = [93, 11, 11];   // #5D0B0B
+const colorMid = [120, 101, 20];  // #786514
+const colorDone = [20, 81, 40];   // #145128
+
+function lerpColor(c1, c2, factor) {
+    return c1.map((c, i) => Math.round(c + (c2[i] - c) * factor));
+}
+
+function rgbToCss(rgb) {
+    return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function updateBackground(remainingMin) {
+    let bg1, bg2;
+
+    if (remainingMin <= 0) {
+        // Completed → Green
+        bg1 = colorDone;
+        bg2 = colorDone;
+    } else if (remainingMin >= 240) {
+        // More than 4 hours → Red zone
+        const factor = Math.min((remainingMin - 240) / 270, 1);
+        bg1 = lerpColor(colorMid, colorHigh, factor);
+        bg2 = colorHigh;
+    } else {
+        // Between 0–4 hours → Mid to Done gradient
+        const factor = remainingMin / 240;
+        bg1 = lerpColor(colorDone, colorMid, factor);
+        bg2 = colorMid;
+    }
+
+    document.body.style.background = `linear-gradient(135deg, ${rgbToCss(bg1)}, ${rgbToCss(bg2)})`;
+}
+
+// Populate pickers
+function populatePicker(id, range, step = 1, pad = true) {
+    const el = document.getElementById(id);
+    for (let i = 0; i < range; i += step) {
+        const val = pad ? i.toString().padStart(2,'0') : i;
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.text = val;
+        el.add(opt);
+    }
+}
+
+populatePicker("effHour", 9, 1, false);
+populatePicker("effMin", 60, 1);
+populatePicker("punchHour", 12, 1, false);
+populatePicker("punchMin", 60, 1);
+
+function calculate() {
+    const effH = parseInt(document.getElementById("effHour").value || 0);
+    const effM = parseInt(document.getElementById("effMin").value || 0);
+    const punchH = parseInt(document.getElementById("punchHour").value || 0);
+    const punchM = parseInt(document.getElementById("punchMin").value || 0);
+    const ampm = document.getElementById("ampm").value;
+
+    const effTotal = effH * 60 + effM;
+    const now = new Date();
+    const liveMins = now.getHours() * 60 + now.getMinutes();
+
+    let punch24 = punchH % 12 + (ampm === "PM" ? 12 : 0);
+    const punchTotal = punch24 * 60 + punchM;
+
+    let workedSincePunch = liveMins - punchTotal;
+    if (workedSincePunch < 0) {
+        workedSincePunch += 24 * 60;
+    }
+
+    const remainingMin = totalWorkMin - (effTotal + workedSincePunch);
+    const safeRemaining = Math.max(remainingMin, 0);
+
+    const remH = Math.floor(safeRemaining / 60);
+    const remM = safeRemaining % 60;
+
+    const punchOutTotal = liveMins + safeRemaining;
+    const punchOutH = Math.floor((punchOutTotal / 60) % 24);
+    const punchOutM = Math.floor(punchOutTotal % 60);
+    const ampmOut = punchOutH >= 12 ? "PM" : "AM";
+    const displayH = punchOutH % 12 || 12;
+
+    document.getElementById("remaining").innerText = `${remH}:${remM.toString().padStart(2,'0')}`;
+    document.getElementById("punchOut").innerText = `${displayH}:${punchOutM.toString().padStart(2,'0')} ${ampmOut}`;
+
+    // 🔥 Auto background gradient reaction (live)
+    updateBackground(safeRemaining);
+}
+
+// Live update on change
+["effHour","effMin","punchHour","punchMin","ampm"].forEach(id=>{
+    document.getElementById(id).addEventListener("change", calculate);
+});
+
+// Auto live reaction with time (no refresh needed)
+setInterval(calculate, 10000);
+
+// Initial run
+calculate();
+</script>
+
 </body>
 </html>
